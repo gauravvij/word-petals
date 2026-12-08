@@ -58,3 +58,9 @@ On CrazyGames it uses:
 | `reportGameCompletedPercentage` | Main-level progress |
 Ads pause the game, block input and mute sound from request until the ad finishes. In Basic Launch ads are off (`adsDisabled`) and the game just continues.
 Submission sheet (texts, settings, assets): `store/crazygames/LISTING.md`.
+
+## Credits and rights
+All code, art (drawn in code) and sound (synthesised with Web Audio) are original to this project; there are no third-party assets.
+Level words were selected with the help of [wordfreq](https://github.com/rspeer/wordfreq) frequency data (CC BY-SA 4.0) and the
+[english-words](https://pypi.org/project/english-words/) lists (MIT) at build time; neither is shipped with the game.
+`tools/qa_full.mjs` plays every level and daily puzzle to completion and checks load time.
