@@ -15,7 +15,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#1d2340;font-family:
 .btn{font:inherit;border:0;cursor:pointer;border-radius:999px;padding:0 34px;height:min(15vw,8vh,64px);font-size:min(6vw,3.6vh,28px);font-weight:800;margin:8px;min-width:200px;transition:transform .1s}
 .btn:active{transform:scale(.95)}
 .btn.primary{background:linear-gradient(#ffe189,#f7b733);color:#6b3a00;box-shadow:0 6px 0 #c47f0d,0 10px 20px rgba(0,0,0,.25)}
-.btn.ghost{background:rgba(255,255,255,.18);color:#fff;font-size:min(4.6vw,2.8vh,20px);height:min(12vw,6vh,50px)}
+.btn.ghost{background:rgba(20,30,50,.28);color:#fff;font-size:min(4.6vw,2.8vh,20px);height:min(12vw,6vh,50px)}
 .btn:focus-visible,.iconbtn:focus-visible,.sidebtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .homecoins{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px}
 .coins,.homecoins{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.25);border-radius:999px;padding:5px 14px 5px 6px;font-weight:800;font-size:18px}
@@ -94,3 +94,23 @@ body.landscape #wheelArea{flex:1 1 42%}
 #hand{position:fixed;z-index:3;width:56px;height:56px;pointer-events:none;display:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
 #hand svg{width:100%;height:100%;fill:#fff;stroke:#3b3355;stroke-width:1.2}
 @media (prefers-reduced-motion:reduce){#praise.go,.sidebtn.nudge{animation:none}}
+.btn.daily{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.92);color:#3b3355;height:auto;min-height:min(15vw,8vh,64px);padding:8px 26px 8px 12px;text-align:left;position:relative;box-shadow:0 5px 0 rgba(0,0,0,.15)}
+.flame{position:relative;width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center}
+.flame svg{position:absolute;inset:0;width:100%;height:100%;fill:#ff8a3d;stroke:#e0531f;stroke-width:1}
+.flame b{position:relative;top:7px;font-size:15px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.btn.daily.cold .flame svg{fill:#c9c3dc;stroke:#a59dc0}
+.dtext{display:flex;flex-direction:column;line-height:1.15}
+.dl{font-size:min(5.4vw,3.2vh,22px);font-weight:900}
+.ds{font-size:min(3.6vw,2.2vh,14px);font-weight:700;opacity:.7;white-space:nowrap}
+#dailyDot{position:absolute;top:4px;right:10px;width:12px;height:12px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 0 2px #fff;display:none}
+#dailyDot.on{display:block;animation:nudge 1.6s ease-in-out infinite}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0 6px}
+.week div{border-radius:10px;background:#f1edfb;padding:6px 0 5px;font-size:11px;font-weight:800;color:#8a80a8;display:flex;flex-direction:column;align-items:center;gap:3px}
+.week div .coin{width:16px;height:16px}
+.week div.d{background:#ffe7b8;color:#a0620a}
+.week div.c{background:#ff8a3d;color:#fff;transform:scale(1.08);box-shadow:0 3px 8px rgba(224,83,31,.35)}
+.week div.big{outline:2px dashed #f7b733;outline-offset:-2px}
+.streakline{display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px;font-weight:900;color:#e0531f}
+.streakline svg{width:30px;height:30px;fill:#ff8a3d;stroke:#e0531f}
+.muted{opacity:.7;font-size:14px}
+@media (max-height:560px){.tagline{display:none}.chapter{margin-top:10px}}

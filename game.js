@@ -46,7 +46,7 @@
   const HINT_COST = 25;
   const BONUS_GOAL = 8;
   const BONUS_REWARD = 25;
-  const defaults = () => ({ v: 1, level: 0, coins: 100, bonusProg: 0, best: 0, cur: null, tut: 0 });
+  const defaults = () => ({ v: 1, level: 0, coins: 100, bonusProg: 0, best: 0, cur: null, tut: 0, daily: null, streak: { n: 0, last: '', best: 0 } });
   let state = defaults();
 
   function sanitize(raw) {
@@ -63,7 +63,36 @@
     if (c && c.level === s.level && Array.isArray(c.found) && Array.isArray(c.hints) && Array.isArray(c.bonus)) {
       s.cur = { level: s.level, found: c.found.filter((x) => typeof x === 'string'), hints: c.hints.filter((x) => typeof x === 'string'), bonus: c.bonus.filter((x) => typeof x === 'string') };
     }
+    const isDate = (x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+    const dl = raw.daily;
+    if (dl && isDate(dl.date) && Array.isArray(dl.found) && Array.isArray(dl.hints) && Array.isArray(dl.bonus)) {
+      const strs = (a) => a.filter((x) => typeof x === 'string');
+      s.daily = { date: dl.date, found: strs(dl.found), hints: strs(dl.hints), bonus: strs(dl.bonus), done: !!dl.done };
+    }
+    const st = raw.streak;
+    if (st && typeof st === 'object' && isDate(st.last)) s.streak = { n: Math.max(1, num(st.n, 1)), last: st.last, best: num(st.best, 0) };
+    s.streak.best = Math.max(s.streak.best, s.streak.n);
     return s;
+  }
+
+  // ---------- Daily puzzle + streak ----------
+  const DAILY = window.DAILY || [];
+  const STREAK_REWARDS = [20, 25, 30, 40, 50, 60, 100];
+  const pad = (n) => String(n).padStart(2, '0');
+  function today() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dayNum(ds) { const [y, m, d] = ds.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); }
+  function dailyIndex(ds) { const n = DAILY.length; return (((dayNum(ds) - dayNum('2026-01-01')) % n) + n) % n; }
+  function dateLabel(ds) { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); }
+  function liveStreak() { // streak still alive if last solve was today or yesterday
+    if (!state.streak.last) return 0;
+    return dayNum(today()) - dayNum(state.streak.last) <= 1 ? state.streak.n : 0;
+  }
+  const solvedToday = () => !!(state.daily && state.daily.date === today() && state.daily.done);
+  function untilMidnight() {
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const m = Math.max(0, Math.ceil((next - now) / 60000));
+    return Math.floor(m / 60) + 'h ' + pad(m % 60) + 'm';
   }
 
   // ---------- Themes (original palettes) ----------
@@ -264,8 +293,8 @@
   let lv = null; // { data, cells: Map, words: [{w,cells:[key]}], found:Set, hints:Set, bonus:Set, letters:[] }
   const key = (r, c) => r + ',' + c;
 
-  function startLevel(idx) {
-    const data = LEVELS[idx];
+  function startLevel(idx, dailyDate) {
+    const data = dailyDate ? DAILY[dailyIndex(dailyDate)] : LEVELS[idx];
     const cells = new Map();
     const words = data.w.map(([w, r, c, d]) => {
       const ks = [];
@@ -277,18 +306,20 @@
       }
       return { w, cells: ks };
     });
-    const saved = state.cur && state.cur.level === idx ? state.cur : null;
-    lv = { idx, data, cells, words, found: new Set(), hints: new Set(), bonus: new Set(saved ? saved.bonus : []), letters: data.l.split('') };
+    const saved = dailyDate
+      ? (state.daily && state.daily.date === dailyDate && !state.daily.done ? state.daily : null)
+      : (state.cur && state.cur.level === idx ? state.cur : null);
+    lv = { idx, daily: dailyDate || null, data, cells, words, found: new Set(), hints: new Set(), bonus: new Set(saved ? saved.bonus : []), letters: data.l.split('') };
     if (saved) {
       saved.hints.forEach((k) => { const c = cells.get(k); if (c) { c.on = true; c.hint = true; lv.hints.add(k); } });
       saved.found.forEach((w) => { const wd = words.find((x) => x.w === w); if (wd) markFound(wd, false); });
     }
-    state.cur = { level: idx, found: [...lv.found], hints: [...lv.hints], bonus: [...lv.bonus] };
-    const accent = theme(idx)[3];
-    document.documentElement.style.setProperty('--accent', accent);
-    bgTheme = theme(idx);
-    $('lvlChapter').textContent = chapterName(idx);
-    $('lvlNum').textContent = 'Level ' + (idx + 1);
+    const th = dailyDate ? CHAPTERS[dayNum(dailyDate) % CHAPTERS.length] : theme(idx);
+    if (!dailyDate) state.cur = { level: idx, found: [...lv.found], hints: [...lv.hints], bonus: [...lv.bonus] };
+    document.documentElement.style.setProperty('--accent', th[3]);
+    bgTheme = th;
+    $('lvlChapter').textContent = dailyDate ? 'Daily puzzle' : chapterName(idx);
+    $('lvlNum').textContent = dailyDate ? dateLabel(dailyDate) : 'Level ' + (idx + 1);
     updateBonusBadge();
     buildGrid();
     buildWheel();
@@ -300,7 +331,9 @@
     startTutorial();
   }
   function saveCur() {
-    state.cur = { level: lv.idx, found: [...lv.found], hints: [...lv.hints], bonus: [...lv.bonus] };
+    const prog = { found: [...lv.found], hints: [...lv.hints], bonus: [...lv.bonus] };
+    if (lv.daily) state.daily = Object.assign({ date: lv.daily, done: false }, prog);
+    else state.cur = Object.assign({ level: lv.idx }, prog);
     persist();
   }
   function markFound(wd, animate) {
@@ -460,7 +493,9 @@
     el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
   }
   function poke() { lastAction = performance.now(); $('hintBtn').classList.remove('nudge'); }
+  let lastHomeUpd = 0;
   function tick(t) {
+    if (current === 'home' && t - lastHomeUpd > 1000) { lastHomeUpd = t; updateDailyBtn(); }
     if (current !== 'game' || !lv || modalOpen() || busy) return;
     if (!lastAction) lastAction = t;
     if (t - lastAction > 25000 && state.coins >= HINT_COST) $('hintBtn').classList.add('nudge');
@@ -585,7 +620,55 @@
     }
   }
 
+  function streakHtml(n, fresh) {
+    const pos = (n - 1) % 7;
+    let cells = '';
+    for (let i = 0; i < 7; i++) cells += '<div class="' + (i < pos ? 'd' : i === pos ? 'c' : '') + (i === 6 ? ' big' : '') + '">Day ' + (i + 1) + '<span class="coin"></span>' + STREAK_REWARDS[i] + '</div>';
+    const flame = '<svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 5 5.6 5 10.5A5 5 0 0 1 12 18a5 5 0 0 1-5-5.2c0-2 1-3.6 2.2-4.6.2 1.6 1 2.6 2 3C11 8.6 11.3 5 12 2z"/></svg>';
+    return '<div class="streakline">' + flame + n + '-day streak' + (fresh && n > 1 ? '!' : '') + '</div><div class="week">' + cells + '</div>' +
+      '<p class="muted">Tomorrow: <b>+' + STREAK_REWARDS[n % 7] + '</b> coins if you keep your streak. Next puzzle in ' + untilMidnight() + '.</p>';
+  }
+  function finishDaily() {
+    busy = true;
+    const d = lv.daily;
+    const prev = state.streak;
+    const again = prev.last === d;
+    const n = again ? prev.n : (prev.last && dayNum(d) - dayNum(prev.last) === 1 ? prev.n + 1 : 1);
+    const reward = again ? 0 : STREAK_REWARDS[(n - 1) % 7];
+    state.streak = { n, last: d, best: Math.max(prev.best, n) };
+    state.daily = { date: d, found: [], hints: [], bonus: [], done: true };
+    state.coins += reward;
+    persist(); // material progress point
+    setTimeout(() => {
+      busy = false;
+      sfx.win();
+      burst();
+      setCoins();
+      const body = streakHtml(n, true) + (reward ? '<div class="reward"><span class="coin"></span>+' + reward + '</div>' : '');
+      openModal('Daily puzzle solved!', body, [{ label: 'Home', fn: () => { closeModal(); goHome(); } }], () => { closeModal(); goHome(); });
+    }, 650);
+  }
+  function openDaily() {
+    sfx.tap();
+    if (!DAILY.length) return;
+    if (solvedToday()) {
+      openModal("Today's puzzle is done", streakHtml(Math.max(1, liveStreak()), false), [{ label: 'OK', fn: closeModal }]);
+      return;
+    }
+    startLevel(-1, today());
+  }
+  function updateDailyBtn() {
+    const done = solvedToday();
+    const s = liveStreak();
+    $('dailyStreak').textContent = s;
+    $('dailyBtn').classList.toggle('cold', s === 0);
+    $('dailyDot').classList.toggle('on', !done);
+    $('dailySub').textContent = done ? 'Solved! Next in ' + untilMidnight()
+      : s ? 'Keep your ' + s + '-day streak going' : 'New puzzle every day';
+  }
+
   function finishLevel() {
+    if (lv.daily) { finishDaily(); return; }
     busy = true;
     endTutorial();
     const idx = lv.idx;
@@ -631,6 +714,7 @@
     $('homeDots').innerHTML = done ? '' : dots(state.level);
     $('playBtn').textContent = done ? 'Replay last level' : 'Level ' + (state.level + 1);
     setCoins();
+    updateDailyBtn();
     endTutorial();
     show('home');
   }
@@ -683,6 +767,7 @@
     w.addEventListener('pointercancel', onUp);
     w.addEventListener('lostpointercapture', onUp);
     $('playBtn').addEventListener('click', play);
+    $('dailyBtn').addEventListener('click', openDaily);
     $('howBtn').addEventListener('click', () => { sfx.tap(); showHowTo(); });
     $('homeBtn').addEventListener('click', () => { sfx.tap(); goHome(); });
     $('shuffleBtn').addEventListener('click', shuffle);
@@ -758,7 +843,7 @@
   }
 
   // test hook for automated QA (harmless in production)
-  window.__lb = { get state() { return state; }, get lv() { return lv; }, startLevel, submitWord: (w) => { sel = []; for (const ch of w) { const i = tiles.findIndex((t, idx) => t.ch === ch && !sel.includes(idx)); if (i < 0) return false; sel.push(i); } submit(); return true; } };
+  window.__lb = { get state() { return state; }, get lv() { return lv; }, startLevel, openDaily, submitWord: (w) => { sel = []; for (const ch of w) { const i = tiles.findIndex((t, idx) => t.ch === ch && !sel.includes(idx)); if (i < 0) return false; sel.push(i); } submit(); return true; } };
 
   boot();
 })();
