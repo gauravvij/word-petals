@@ -1,0 +1,36 @@
+# Word Petals: Swipe & Spell — word-connect puzzle for YouTube Playables
+
+An original word-connect game: swipe letters on a wheel to fill a crossword grid.
+250 levels across 25 garden-themed chapters, with hints, shuffle, bonus words and coins.
+
+## Layout
+- `game/`  — the shippable bundle (index.html, style.css, game.js, levels.js). No build step, no external assets.
+- `tools/gen_levels.py` — regenerates `game/levels.js` (needs `pip install wordfreq english-words`). Word filters/blocklists live at the top.
+- `tools/build.sh` — zips `game/` into `dist/word-petals.zip` and checks Playables limits (file names, sizes, no external URLs).
+- `tools/qa.mjs` — Playwright smoke test (4 aspect ratios, drag input, save/reload, hints, last-level completion).
+
+## Run locally
+    cd game && python3 -m http.server 8000   # open http://localhost:8000
+Outside Playables the SDK is inert and progress goes to localStorage.
+
+## Playables SDK integration (certification checklist)
+| Requirement | Where |
+|---|---|
+| SDK `<script src="https://www.youtube.com/game_api/v1">` before game code | index.html |
+| `firstFrameReady()` during the loading screen, `gameReady()` once the home screen is interactive | `boot()` |
+| `loadData()` awaited before any `saveData()`, no other storage in Playables, old/corrupt saves tolerated | `loadRaw` / `persist` / `sanitize` |
+| Save at progress points (each word, hint, level complete, on pause), save is under 1 KB | `saveCur`, `finishLevel`, `onPause` |
+| Audio follows `isAudioEnabled()` and `onAudioEnabledChange`, with no in-game mute button | `setAudioEnabled` |
+| `onPause`/`onResume` stop the render loop, audio and input; no Page Visibility API | `onPause`/`onResume` |
+| `sendScore` = levels completed, matching `best` in the save | `sendScore` |
+| Responsive 9:16 to 21:9 without orientation lock; touch, mouse and keyboard input; Esc closes dialogs without `preventDefault` | CSS + `layout()` + keydown |
+| No external requests, links, ads, IAP or personal data | — |
+| Ending screen ("Garden complete") after the last level | `finishLevel` |
+| Bundle: 4 files, about 120 KB unzipped (limits: 30 MiB initial, 250 MiB total) | `tools/build.sh` |
+
+## Publishing to YouTube Playables (requires your account)
+1. Apply for access to the Playables program (YouTube Playables partner/interest form); you need a Google account and a YouTube channel.
+2. Before submitting, run the game in the **Playables Test Suite**: https://developers.google.com/youtube/gaming/playables/test_suite
+   (follow the test-suite guide to apply its Content-Security-Policy override locally).
+3. Run `./tools/build.sh` and upload `dist/word-petals.zip` in the **YouTube Playables Developer Portal**, then fill in the metadata (title, description, icons, screenshots, age rating).
+4. Your Partner Manager handles certification review and release.

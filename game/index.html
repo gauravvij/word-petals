@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Word Petals: Swipe &amp; Spell</title>
+<meta name="claude:search" content="Word Petals: Swipe &amp; Spell is an original word-connect puzzle game. Swipe across letters on a circular wheel to spell words that fill a crossword grid, with hints, shuffles and bonus words. Garden-themed chapters with soft illustrated hills and drifting petals. Built for YouTube Playables.">
+<!-- YouTube Playables SDK: must load before any game code -->
+<script src="https://www.youtube.com/game_api/v1"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<div id="loading" class="screen show">
+  <div class="logo">Word <span>Petals</span></div>
+  <div class="loadbar"><div id="loadfill"></div></div>
+  <div class="loadtext">Loading…</div>
+</div>
+
+<div id="home" class="screen">
+  <div class="homecoins"><span class="coin"></span><span class="coinval">0</span></div>
+  <div class="logo big">Word <span>Petals</span></div>
+  <div class="subtitle">Swipe &amp; Spell</div>
+  <div class="tagline">Swipe letters, spell words and make the garden bloom.</div>
+  <div id="chapterName" class="chapter"></div>
+  <div id="homeDots" class="dots"></div>
+  <button id="playBtn" class="btn primary">Play</button>
+  <button id="howBtn" class="btn ghost">How to play</button>
+</div>
+
+<div id="game" class="screen">
+  <div class="topbar">
+    <button id="homeBtn" class="iconbtn" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
+    <div class="lvl"><div id="lvlChapter"></div><div id="lvlNum"></div></div>
+    <div class="coins"><span class="coin"></span><span class="coinval">0</span></div>
+  </div>
+  <div class="play">
+    <div id="gridArea"><div id="grid"></div></div>
+    <div id="wheelArea">
+      <div id="preview"></div>
+      <div id="wheelWrap">
+        <button id="bonusBtn" class="sidebtn" aria-label="Bonus words"><svg viewBox="0 0 24 24"><path d="m12 2.8 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span id="bonusCount" class="badge">0/8</span></button>
+        <div id="wheel"><svg id="lines"></svg></div>
+        <button id="shuffleBtn" class="sidebtn" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button id="hintBtn" class="sidebtn" aria-label="Hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span class="badge cost">25</span></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="modal" class="modal">
+  <div class="card">
+    <div id="modalTitle" class="mtitle"></div>
+    <div id="modalBody" class="mbody"></div>
+    <div id="modalBtns" class="mbtns"></div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="praise"></div>
+<div id="hand"><svg viewBox="0 0 24 24"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10h.5V8.5a1.5 1.5 0 0 1 3 0V10h.5V9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4.3 15a1.5 1.5 0 0 1 2.4-1.8L9 15z"/></svg></div>
+
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
