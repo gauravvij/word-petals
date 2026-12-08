@@ -52,7 +52,7 @@ On CrazyGames it uses:
 | `data` module | Save (same JSON as YouTube; falls back to localStorage if the portal option is off) |
 | `settings.muteAudio` + listener | All sound off when muted |
 | `ad.requestAd('midgame')` | When pressing **Next** after a level, from level 3 on; the SDK enforces its 3-minute cooldown. Skipped right after a rewarded video |
-| `ad.requestAd('rewarded')` | Opt-in only: "Double coins" on the level-complete card, and "Watch video" for a free hint when out of coins (the "No thanks" button has the same size and style). Reward only on `adFinished`; buttons disappear when ads are unavailable (Basic Launch, adblock) |
+| `ad.requestAd('rewarded')` | Opt-in only: "Double coins" on the level-complete card; "Watch video" to use a power-up free when out of coins ("No thanks" has the same size and style); "Free coins +50" on the home screen every 4 hours. Reward only on `adFinished`; buttons disappear when ads are unavailable (Basic Launch, adblock) |
 | `ad.hasAdblock` | Hides rewarded offers for adblock users (no penalty) |
 | `happytime` | Chapter complete, all levels complete, every 7-day streak |
 | `reportGameCompletedPercentage` | Main-level progress |
@@ -64,3 +64,13 @@ All code, art (drawn in code) and sound (synthesised with Web Audio) are origina
 Level words were selected with the help of [wordfreq](https://github.com/rspeer/wordfreq) frequency data (CC BY-SA 4.0) and the
 [english-words](https://pypi.org/project/english-words/) lists (MIT) at build time; neither is shipped with the game.
 `tools/qa_full.mjs` plays every level and daily puzzle to completion and checks load time.
+
+## Economy (game.js: PRICES, levelReward, bonusReward, FREE_COINS)
+| | Rewarded ads available (CrazyGames Full Launch) | No ads (Basic Launch, adblock, YouTube, web) |
+|---|---|---|
+| Hint (1 letter) / Reveal word / Spotlight | 75 / 150 / 200 | 25 / 60 / 80 |
+| Level reward | 3 + words/3 (about 3-6) | 5 + words (about 8-16) |
+| Bonus jar (10 words) | 20 | 25 |
+| Start coins | 150 | 150 |
+| Daily streak | 20, 25, 30, 40, 50, 60, 100 | same |
+| Free coins video (home, every 4 h) | +50 | not offered |

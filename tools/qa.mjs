@@ -51,6 +51,7 @@ await p.click('#playBtn'); await p.waitForTimeout(200);
 const bonus = await p.evaluate(() => window.__lb.lv.data.b[0]);
 if (bonus) { await p.evaluate((w) => window.__lb.submitWord(w), bonus); }
 await p.click('#hintBtn'); await p.waitForTimeout(700);
+console.log('web prices (expect 25,60,80):', await p.evaluate(() => [window.__lb.price('hint'), window.__lb.price('word'), window.__lb.price('spot')]).then(String), 'free coins visible (expect false):', await p.evaluate(() => getComputedStyle(document.getElementById('freeBtn')).display !== 'none'));
 console.log('bonus', bonus, JSON.stringify(await p.evaluate(() => window.__lb.state)));
 // last level completion
 await p.evaluate(() => window.__lb.startLevel(249)); 

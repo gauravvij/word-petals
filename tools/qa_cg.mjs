@@ -71,6 +71,29 @@ ok(logged(/game complet/i), 'completion percentage reported');
 // reload: save restored from Data Module
 await p.reload(); await p.waitForSelector('#home.show', { timeout: 20000 });
 ok((await p.textContent('#playBtn')) === 'Level 4', 'progress restored after reload');
+// economy: tight prices where rewarded ads exist
+ok(JSON.stringify(await p.evaluate(() => [window.__lb.price('hint'), window.__lb.price('word'), window.__lb.price('spot')])) === '[75,150,200]', 'tight prices with ads: hint 75, word 150, spotlight 200');
+// home free-coins video: shown, pays 50, then hidden for the cooldown
+ok(await p.isVisible('#freeBtn'), 'Free coins video offered on home screen');
+const fc0 = await p.evaluate(() => window.__lb.state.coins);
+await p.click('#freeBtn');
+await p.waitForFunction((c) => window.__lb.state.coins === c + 50, fc0, { timeout: 40000 });
+await p.waitForTimeout(300);
+ok(!(await p.isVisible('#freeBtn')), 'free coins granted (+50) and button hidden during cooldown');
+// power-ups with coins
+await p.click('#playBtn'); await p.waitForTimeout(300);
+await p.evaluate(() => { window.__lb.state.coins = 1000; });
+const before = await p.evaluate(() => [...window.__lb.lv.cells.values()].filter((c) => c.on).length);
+await p.click('#spotBtn'); await p.waitForTimeout(300);
+const afterSpot = await p.evaluate(() => [...window.__lb.lv.cells.values()].filter((c) => c.on).length);
+ok(afterSpot > before && (await p.evaluate(() => window.__lb.state.coins)) === 800, `spotlight revealed ${afterSpot - before} letters for 200 coins`);
+const foundBefore = await p.evaluate(() => window.__lb.lv.found.size);
+await p.click('#wordBtn'); await p.waitForTimeout(1500);
+const st2 = await p.evaluate(() => ({ found: window.__lb.lv ? window.__lb.lv.found.size : 0, coins: window.__lb.state.coins, modal: !!document.querySelector('#modal.show') }));
+ok((st2.found > foundBefore || st2.modal) && st2.coins >= 650, 'reveal word filled a whole word for 150 coins');
+await p.screenshot({ path: `${out}/cg-powerups.png` });
+if (st2.modal) { await p.click('#modalBtns .btn.ghost'); } else { await p.click('#homeBtn'); }
+await p.waitForTimeout(300);
 // small CrazyGames iframe size + fullscreen size screenshots
 for (const [w, h] of [[821, 462], [1920, 1080], [800, 450]]) { await p.setViewportSize({ width: w, height: h }); await p.click('#playBtn'); await p.waitForTimeout(400); await p.screenshot({ path: `${out}/cg-${w}x${h}.png` }); await p.click('#homeBtn'); }
 ok(errs.length === 0, 'no page errors ' + errs.join('; '));

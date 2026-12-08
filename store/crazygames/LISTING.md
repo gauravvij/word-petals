@@ -20,14 +20,14 @@ Word Petals is a relaxing word-connect puzzle. Swipe across the letters in the w
 - 250 hand-tuned levels across 25 garden chapters, from easy 3-letter warm-ups to tricky 7-letter puzzles
 - A brand-new Daily Puzzle every day, with streak rewards that grow for 7 days
 - Find extra bonus words to fill the bonus jar and earn coins
-- Stuck? Shuffle the letters or use a hint to reveal a letter
+- Stuck? Shuffle the letters or use a power-up: Hint (one letter), Reveal Word, or Spotlight (a letter in every word)
 - Beautiful hand-drawn scenes that change with every chapter
 - No timers, no pressure: play at your own pace
 
 ## Controls
 - Mouse / touch: press on a letter and drag across the others to spell a word, then release.
 - Keyboard: type letters, Enter to submit, Backspace to delete, Space to shuffle.
-- Buttons: Shuffle (top-left of the wheel), Hint (bottom-right), Bonus words (bottom-left).
+- Buttons: Shuffle (top-left of the wheel), Bonus words (bottom-left), power-ups on the right: Spotlight, Reveal Word, Hint.
 
 ## Tags / category
 Word, Puzzle, Crossword, Casual, Relaxing, Brain, Daily, Spelling, Vocabulary, Mobile

@@ -27,6 +27,7 @@
   <div id="homeDots" class="dots"></div>
   <button id="playBtn" class="btn primary">Play</button>
   <button id="dailyBtn" class="btn daily"><span class="flame"><svg viewBox="0 0 24 24"><path d="M12 2c1 3.5 5 5.6 5 10.5A5 5 0 0 1 12 18a5 5 0 0 1-5-5.2c0-2 1-3.6 2.2-4.6.2 1.6 1 2.6 2 3C11 8.6 11.3 5 12 2z"/></svg><b id="dailyStreak">0</b></span><span class="dtext"><span class="dl">Daily Puzzle</span><span id="dailySub" class="ds"></span></span><i id="dailyDot"></i></button>
+  <button id="freeBtn" class="btn video freebtn"><svg class="vid" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m17 10 5-3v10l-5-3z"/></svg><span>Free coins <b id="freeAmt">+50</b></span></button>
   <button id="howBtn" class="btn ghost">How to play</button>
 </div>
 
@@ -41,10 +42,12 @@
     <div id="wheelArea">
       <div id="preview"></div>
       <div id="wheelWrap">
-        <button id="bonusBtn" class="sidebtn" aria-label="Bonus words"><svg viewBox="0 0 24 24"><path d="m12 2.8 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span id="bonusCount" class="badge">0/8</span></button>
+        <button id="bonusBtn" class="sidebtn" aria-label="Bonus words"><svg viewBox="0 0 24 24"><path d="m12 2.8 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.8l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span id="bonusCount" class="badge">0/10</span></button>
         <div id="wheel"><svg id="lines"></svg></div>
         <button id="shuffleBtn" class="sidebtn" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button id="hintBtn" class="sidebtn" aria-label="Hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span class="badge cost">25</span></button>
+        <button id="spotBtn" class="sidebtn power" aria-label="Spotlight: reveal a letter in every word"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v3.2M12 18.8V22M2 12h3.2M18.8 12H22M4.9 4.9l2.3 2.3M16.8 16.8l2.3 2.3M4.9 19.1l2.3-2.3M16.8 7.2l2.3-2.3" fill="none" stroke-width="2" stroke-linecap="round"/></svg><span id="spotCost" class="badge cost">200</span></button>
+        <button id="wordBtn" class="sidebtn power" aria-label="Reveal a whole word"><svg viewBox="0 0 24 24"><rect x="1.5" y="8" width="6.2" height="8" rx="1.6"/><rect x="8.9" y="8" width="6.2" height="8" rx="1.6"/><rect x="16.3" y="8" width="6.2" height="8" rx="1.6"/></svg><span id="wordCost" class="badge cost">150</span></button>
+        <button id="hintBtn" class="sidebtn power" aria-label="Hint: reveal one letter"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg><span id="hintCost" class="badge cost">75</span></button>
       </div>
     </div>
   </div>

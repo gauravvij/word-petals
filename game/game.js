@@ -105,10 +105,17 @@
   // ---------- State ----------
   const LEVELS = window.LEVELS;
   const TOTAL = LEVELS.length;
-  const HINT_COST = 25;
-  const BONUS_GOAL = 8;
-  const BONUS_REWARD = 25;
-  const defaults = () => ({ v: 1, level: 0, coins: 100, bonusProg: 0, best: 0, cur: null, tut: 0, daily: null, streak: { n: 0, last: '', best: 0 } });
+  // Economy. Where players can watch rewarded videos (CrazyGames with ads on), coins are scarce and
+  // power-ups expensive so videos are worth watching. Where they can't (Basic Launch, adblock,
+  // YouTube, plain web), prices stay gentle so stuck players aren't walled.
+  const PRICES = { tight: { hint: 75, word: 150, spot: 200 }, easy: { hint: 25, word: 60, spot: 80 } };
+  const price = (k) => (adsAvailable() ? PRICES.tight : PRICES.easy)[k];
+  const levelReward = (nWords) => (adsAvailable() ? 3 + Math.floor(nWords / 3) : 5 + nWords);
+  const BONUS_GOAL = 10;
+  const bonusReward = () => (adsAvailable() ? 20 : 25);
+  const FREE_COINS = 50;
+  const FREE_COOLDOWN = 4 * 3600 * 1000;
+  const defaults = () => ({ v: 1, level: 0, coins: 150, freeAt: 0, bonusProg: 0, best: 0, cur: null, tut: 0, daily: null, streak: { n: 0, last: '', best: 0 } });
   let state = defaults();
 
   function sanitize(raw) {
@@ -117,7 +124,8 @@
     if (!raw || typeof raw !== 'object') return s;
     const num = (x, d) => (typeof x === 'number' && isFinite(x) && x >= 0 ? Math.floor(x) : d);
     s.level = Math.min(num(raw.level, 0), TOTAL);
-    s.coins = Math.min(num(raw.coins, 100), 1e9);
+    s.coins = Math.min(num(raw.coins, 150), 1e9);
+    s.freeAt = num(raw.freeAt, 0);
     s.bonusProg = num(raw.bonusProg, 0) % BONUS_GOAL;
     s.best = Math.max(num(raw.best, 0), s.level);
     s.tut = raw.tut ? 1 : (s.level > 0 ? 1 : 0);
@@ -233,7 +241,10 @@
   const screens = ['loading', 'home', 'game'];
   function show(id) { screens.forEach((s) => $(s).classList.toggle('show', s === id)); current = id; }
   let current = 'loading';
-  function setCoins() { document.querySelectorAll('.coinval').forEach((e) => { e.textContent = state.coins; }); }
+  function setCoins() {
+    document.querySelectorAll('.coinval').forEach((e) => { e.textContent = state.coins; });
+    if (typeof updateCosts === 'function') updateCosts();
+  }
   let toastT = 0;
   function toast(msg) {
     const t = $('toast');
@@ -385,6 +396,7 @@
     $('lvlChapter').textContent = dailyDate ? 'Daily puzzle' : chapterName(idx);
     $('lvlNum').textContent = dailyDate ? dateLabel(dailyDate) : 'Level ' + (idx + 1);
     updateBonusBadge();
+    updateCosts();
     buildGrid();
     buildWheel();
     show('game');
@@ -560,10 +572,10 @@
   function poke() { lastAction = performance.now(); $('hintBtn').classList.remove('nudge'); }
   let lastHomeUpd = 0;
   function tick(t) {
-    if (current === 'home' && t - lastHomeUpd > 1000) { lastHomeUpd = t; updateDailyBtn(); }
+    if (current === 'home' && t - lastHomeUpd > 1000) { lastHomeUpd = t; updateDailyBtn(); updateFreeBtn(); }
     if (current !== 'game' || !lv || modalOpen() || busy) return;
     if (!lastAction) lastAction = t;
-    if (t - lastAction > 25000 && state.coins >= HINT_COST) $('hintBtn').classList.add('nudge');
+    if (t - lastAction > 25000 && state.coins >= price('hint')) $('hintBtn').classList.add('nudge');
     if (tutorial) moveHand(t);
   }
   let tutorial = null;
@@ -624,6 +636,7 @@
       flyTo(w, $('bonusBtn'));
       state.bonusProg += 1;
       if (state.bonusProg >= BONUS_GOAL) {
+        const BONUS_REWARD = bonusReward();
         state.bonusProg = 0;
         state.coins += BONUS_REWARD;
         setCoins();
@@ -662,45 +675,99 @@
   }
   function updateBonusBadge() { $('bonusCount').textContent = state.bonusProg + '/' + BONUS_GOAL; }
 
-  function useHint(free) {
+  // ---------- Power-ups ----------
+  function revealCell(k) {
+    const c = lv.cells.get(k);
+    if (!c || c.on) return false;
+    c.on = true; c.hint = true; lv.hints.add(k);
+    renderCell(c);
+    c.el.classList.remove('flash'); void c.el.offsetWidth; c.el.classList.add('flash');
+    return true;
+  }
+  const unsolved = () => lv.words.filter((wd) => !lv.found.has(wd.w) && wd.cells.some((k) => !lv.cells.get(k).on));
+  const POWER = {
+    hint: { name: 'Hint', what: 'reveals one letter', apply() { // first hidden letter of the shortest unsolved word
+      const wd = unsolved().sort((a, b) => a.w.length - b.w.length)[0];
+      return !!wd && revealCell(wd.cells.find((k) => !lv.cells.get(k).on));
+    } },
+    word: { name: 'Reveal word', what: 'fills in a whole word', apply() { // the longest unsolved word
+      const wd = unsolved().sort((a, b) => b.w.length - a.w.length)[0];
+      if (!wd) return false;
+      // mark state now (so saves/completion are correct), animate the reveal letter by letter
+      wd.cells.forEach((k, i) => {
+        const c = lv.cells.get(k);
+        if (c.on) return;
+        c.on = true; c.hint = true; lv.hints.add(k);
+        setTimeout(() => { renderCell(c); c.el.classList.remove('flash'); void c.el.offsetWidth; c.el.classList.add('flash'); }, i * 70);
+      });
+      return true;
+    } },
+    spot: { name: 'Spotlight', what: 'reveals a letter in every unsolved word', apply() {
+      let n = 0;
+      unsolved().forEach((wd) => { const k = wd.cells.find((kk) => !lv.cells.get(kk).on); if (k && revealCell(k)) n++; });
+      return n > 0;
+    } }
+  };
+  function updateCosts() {
+    if (!$('hintCost')) return;
+    $('hintCost').textContent = price('hint');
+    $('wordCost').textContent = price('word');
+    $('spotCost').textContent = price('spot');
+  }
+  function usePower(kind, free) {
     free = free === true;
-    if (busy || paused) return;
+    if (busy || paused || !lv || modalOpen()) return;
     poke();
-    if (state.coins < HINT_COST && !free) {
+    const p = POWER[kind];
+    const cost = price(kind);
+    if (!free && state.coins < cost) {
       if (adsAvailable()) {
         gameplay(false);
         const back = () => { closeModal(); gameplay(true); };
-        openModal('Out of coins', '<p>A hint costs ' + HINT_COST + ' coins. Watch a short video to get one hint for free?</p>', [
+        openModal('Out of coins', '<p><b>' + p.name + '</b> ' + p.what + ' and costs ' + cost + ' coins. Watch a short video to use it for free?</p>', [
           { cls: 'primary big', html: '<svg class="vid" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m17 10 5-3v10l-5-3z"/></svg><span>Watch video</span>', fn: () => {
             closeModal();
             requestAd('rewarded', (ok) => {
               gameplay(true);
-              if (ok) { useHint(true); toast('Free hint!'); } else toast('No video available right now');
+              if (ok) { usePower(kind, true); toast(p.name + ' used for free!'); } else toast('No video available right now');
             });
           } },
           { label: 'No thanks', cls: 'primary', fn: back }
         ], back);
         return;
       }
-      sfx.bad(); toast('Need ' + HINT_COST + ' coins for a hint'); return;
+      sfx.bad(); toast('Need ' + cost + ' coins for ' + p.name); return;
     }
-    // reveal the first hidden letter of an unfinished word (shortest first)
-    const open = lv.words.filter((wd) => !lv.found.has(wd.w)).sort((a, b) => a.w.length - b.w.length);
-    for (const wd of open) {
-      const k = wd.cells.find((kk) => !lv.cells.get(kk).on);
-      if (k) {
-        const c = lv.cells.get(k);
-        c.on = true; c.hint = true; lv.hints.add(k);
-        renderCell(c);
-        c.el.classList.remove('flash'); void c.el.offsetWidth; c.el.classList.add('flash');
-        if (!free) state.coins -= HINT_COST;
+    if (!p.apply()) return;
+    if (!free) state.coins -= cost;
+    setCoins();
+    sfx.hint();
+    checkWordsCompletedByHints();
+    if (levelDone()) { busy = true; setTimeout(finishLevel, kind === 'word' ? 450 : 0); } else saveCur();
+  }
+
+  // Free coins video on the home screen (opt-in, outside gameplay, once per cooldown)
+  function updateFreeBtn() {
+    const on = adsAvailable() && Date.now() >= (state.freeAt || 0);
+    $('freeBtn').classList.toggle('on', on);
+    $('freeAmt').textContent = '+' + FREE_COINS;
+  }
+  function claimFreeCoins() {
+    sfx.tap();
+    if (!adsAvailable() || Date.now() < (state.freeAt || 0)) { updateFreeBtn(); return; }
+    requestAd('rewarded', (ok) => {
+      if (ok) {
+        state.coins += FREE_COINS;
+        state.freeAt = Date.now() + FREE_COOLDOWN;
+        persist();
         setCoins();
-        sfx.hint();
-        checkWordsCompletedByHints();
-        if (levelDone()) finishLevel(); else saveCur();
-        return;
+        sfx.bonus();
+        toast('+' + FREE_COINS + ' coins!');
+      } else {
+        toast('No video available right now');
       }
-    }
+      updateFreeBtn();
+    });
   }
 
   function streakHtml(n, fresh) {
@@ -725,6 +792,7 @@
     persist(); // material progress point
     setTimeout(() => {
       busy = false;
+      if (current !== 'game') return; // player went home meanwhile; progress is already saved
       sfx.win();
       burst();
       setCoins();
@@ -758,7 +826,7 @@
     gameplay(false);
     endTutorial();
     const idx = lv.idx;
-    const reward = 5 + lv.words.length;
+    const reward = levelReward(lv.words.length);
     state.coins += reward;
     state.level = idx + 1;
     state.best = Math.max(state.best, state.level);
@@ -768,6 +836,7 @@
     reportProgress();
     setTimeout(() => {
       busy = false;
+      if (current !== 'game') return; // player went home meanwhile; progress is already saved
       sfx.win();
       burst();
       setCoins();
@@ -818,10 +887,10 @@
 
   function showBonusList() {
     const list = [...lv.bonus];
-    openModal('Bonus words', '<p>Find extra words that aren\'t in the puzzle. Every ' + BONUS_GOAL + ' bonus words earns ' + BONUS_REWARD + ' coins.</p><p><b>' + state.bonusProg + ' / ' + BONUS_GOAL + '</b> toward the next reward</p>' + (list.length ? '<div class="words">' + list.map((w) => '<span>' + w + '</span>').join('') + '</div>' : '<p>None found on this level yet.</p>'), [{ label: 'OK', fn: closeModal }]);
+    openModal('Bonus words', '<p>Find extra words that aren\'t in the puzzle. Every ' + BONUS_GOAL + ' bonus words earns ' + bonusReward() + ' coins.</p><p><b>' + state.bonusProg + ' / ' + BONUS_GOAL + '</b> toward the next reward</p>' + (list.length ? '<div class="words">' + list.map((w) => '<span>' + w + '</span>').join('') + '</div>' : '<p>None found on this level yet.</p>'), [{ label: 'OK', fn: closeModal }]);
   }
   function showHowTo() {
-    openModal('How to play', '<p>Swipe across the letters in the circle to spell a word, then let go.</p><p>Each word you find fills in the puzzle. Find every word to finish the level.</p><p>Shuffle the letters if you get stuck, or spend coins on a hint.</p><p>Extra words that aren\'t in the puzzle count as <b>bonus words</b> and earn coins.</p><p style="opacity:.7">Keyboard: type letters, Enter to submit, Backspace to delete, Space to shuffle.</p>', [{ label: 'Got it', fn: closeModal }]);
+    openModal('How to play', '<p>Swipe across the letters in the circle to spell a word, then let go.</p><p>Each word you find fills in the puzzle. Find every word to finish the level.</p><p>Stuck? Shuffle the letters, or spend coins on a power-up: <b>Hint</b> reveals a letter, <b>Reveal word</b> fills in a whole word, and <b>Spotlight</b> reveals a letter in every word.</p><p>Extra words that aren\'t in the puzzle count as <b>bonus words</b> and earn coins.</p><p style="opacity:.7">Keyboard: type letters, Enter to submit, Backspace to delete, Space to shuffle.</p>', [{ label: 'Got it', fn: closeModal }]);
   }
 
   // ---------- Home ----------
@@ -834,6 +903,7 @@
     $('playBtn').textContent = done ? 'Replay last level' : 'Level ' + (state.level + 1);
     setCoins();
     updateDailyBtn();
+    updateFreeBtn();
     endTutorial();
     gameplay(false);
     show('home');
@@ -874,7 +944,9 @@
     w.style.width = wheelSize + 'px'; w.style.height = wheelSize + 'px';
     const wrap = $('wheelWrap');
     wrap.style.width = wheelSize + 'px'; wrap.style.height = wheelSize + 'px';
-    ['bonusBtn', 'shuffleBtn', 'hintBtn'].forEach((id) => Object.assign($(id).style, { width: btn + 'px', height: btn + 'px' }));
+    ['bonusBtn', 'shuffleBtn', 'hintBtn', 'wordBtn', 'spotBtn'].forEach((id) => Object.assign($(id).style, { width: btn + 'px', height: btn + 'px' }));
+    Object.assign($('spotBtn').style, { right: off + 'px', top: '0px' });
+    Object.assign($('wordBtn').style, { right: off + 'px', top: ((wheelSize - btn) / 2) + 'px' });
     Object.assign($('bonusBtn').style, { left: off + 'px', top: (wheelSize - btn) + 'px' });
     Object.assign($('shuffleBtn').style, { left: off + 'px', top: '0px' });
     Object.assign($('hintBtn').style, { right: off + 'px', top: (wheelSize - btn) + 'px' });
@@ -894,7 +966,10 @@
     $('howBtn').addEventListener('click', () => { sfx.tap(); showHowTo(); });
     $('homeBtn').addEventListener('click', () => { sfx.tap(); goHome(); });
     $('shuffleBtn').addEventListener('click', shuffle);
-    $('hintBtn').addEventListener('click', () => useHint(false));
+    $('hintBtn').addEventListener('click', () => usePower('hint', false));
+    $('wordBtn').addEventListener('click', () => usePower('word', false));
+    $('spotBtn').addEventListener('click', () => usePower('spot', false));
+    $('freeBtn').addEventListener('click', claimFreeCoins);
     $('bonusBtn').addEventListener('click', () => { sfx.tap(); showBonusList(); });
     $('modal').addEventListener('click', (e) => { if (e.target === $('modal') && modalClose) modalClose(); });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -978,7 +1053,7 @@
   }
 
   // test hook for automated QA (harmless in production)
-  window.__lb = { get state() { return state; }, get lv() { return lv; }, startLevel, openDaily, submitWord: (w) => { sel = []; for (const ch of w) { const i = tiles.findIndex((t, idx) => t.ch === ch && !sel.includes(idx)); if (i < 0) return false; sel.push(i); } submit(); return true; } };
+  window.__lb = { get state() { return state; }, get lv() { return lv; }, startLevel, openDaily, usePower, price, submitWord: (w) => { sel = []; for (const ch of w) { const i = tiles.findIndex((t, idx) => t.ch === ch && !sel.includes(idx)); if (i < 0) return false; sel.push(i); } submit(); return true; } };
 
   boot();
 })();
