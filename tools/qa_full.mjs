@@ -42,5 +42,7 @@ ok(res.nbad === 0, `${res.n} puzzles played to completion (250 levels + 365 dail
 // overlapping words in a grid must agree on shared letters (no contradictory crossings)
 const clash = await p.evaluate(() => { const out = []; [...window.LEVELS, ...window.DAILY].forEach((l, i) => { const m = {}; for (const [w, r, c, d] of l.w) for (let k = 0; k < w.length; k++) { const key = d === 'H' ? r + ',' + (c + k) : (r + k) + ',' + c; if (m[key] && m[key] !== w[k]) out.push(i); m[key] = w[k]; } }); return out.length; });
 ok(clash === 0, 'no contradictory letter crossings in any grid');
+const dups = await p.evaluate(() => { const k = (l) => l.l.split('').sort().join(''); const seen = new Set(); let n = 0; for (const l of [...window.LEVELS, ...window.DAILY]) { if (seen.has(k(l))) n++; seen.add(k(l)); } return n; });
+ok(dups === 0, 'no two puzzles (levels or dailies) share the same letter set');
 ok(errs.length === 0, 'no page errors during the full playthrough');
 await b.close(); srv.close();
