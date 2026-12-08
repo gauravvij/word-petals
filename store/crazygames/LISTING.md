@@ -14,12 +14,12 @@ Word Petals: Swipe & Spell
 ## Category
 Word (Puzzle > Word). If the dropdown has no "Word", choose Puzzle.
 
-## Tags (max 5, from https://www.crazygames.com/tags)
-Connect, Train your brain, Daily, Brain, Relaxing
-(Backups: Educational, Cozy. "Crossword" and "Word" are not tags; Word is the category.)
+## Tags (developer-selectable only; admin-managed tags like Train your brain, Daily, Educational can't be picked)
+Connect, Brain, Relaxing, Logic, Cozy
+(If Cozy isn't offered: Easy.)
 
 ## Description
-Word Petals: Swipe & Spell is a relaxing crossword word puzzle where you connect letters to spell words. Swipe across the letters in the wheel, and every correct word drops into the crossword grid. Fill the whole grid to clear the level and make the next garden bloom.
+Word Petals: Swipe & Spell is a relaxing word connect crossword puzzle where you swipe letters to spell words. Swipe across the letters in the wheel, and every correct word drops into the crossword grid. Fill the whole grid to clear the level and make the next garden bloom.
 
 ### How to Play
 Drag across the letters in the circle to build a word, then let go. Words that belong in the crossword fill in automatically. Extra words that aren't in the grid count as bonus words and fill your bonus jar with coins. Stuck? Shuffle the letters to see new patterns, or spend coins on a power-up.
@@ -29,7 +29,7 @@ Drag across the letters in the circle to build a word, then let go. Words that b
 - A new Daily Puzzle every day, with streak rewards that grow for 7 days
 - Bonus words, coins and three power-ups: Hint, Reveal Word and Spotlight
 - No timers and no pressure: play at your own pace
-- A gentle brain workout that builds spelling and vocabulary
+- A gentle brain game that trains your spelling and vocabulary
 - Colourful scenes that change with every chapter
 - Plays on desktop and mobile, in portrait or landscape
 
