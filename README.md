@@ -7,7 +7,9 @@ plus a **daily puzzle** (365-puzzle pool keyed to the player's local date) with 
 ## Layout
 - `game/`  — the shippable bundle (index.html, style.css, game.js, levels.js, daily.js). No build step, no external assets.
 - `tools/gen_levels.py` — generates `game/levels.js` and `game/daily.js` (needs `pip install wordfreq english-words`). Output is deterministic. **Use `--daily-only` to rebuild only the daily pool**: regenerating `levels.js` after launch would change levels players have already played. Word filters/blocklists live at the top.
-- `tools/build.sh` — zips `game/` into `dist/word-petals.zip` and checks Playables limits (file names, sizes, no external URLs).
+- `tools/build.sh` — builds `dist/youtube/word-petals.zip` (YouTube Playables) and `dist/crazygames/word-petals/` + `.zip` (CrazyGames). Same game code; only the SDK `<script>` tag differs. Checks file names, sizes, external URLs.
+- `tools/make_media.mjs` — renders the CrazyGames covers and preview videos from the real game into `store/crazygames/`.
+- `tools/qa_cg.mjs` — tests the CrazyGames build against the real SDK in local mode (loading/gameplay events, Data Module save, midgame + rewarded ads).
 - `tools/qa.mjs` — Playwright smoke test (4 aspect ratios, drag input, save/reload, hints, last-level completion).
 - `tools/qa_daily.mjs` — daily puzzle + streak test with a faked clock (old saves, partial progress, streak continue/reset, rewards).
 
@@ -37,5 +39,22 @@ Outside Playables the SDK is inert and progress goes to localStorage.
 1. Apply for access to the Playables program (YouTube Playables partner/interest form); you need a Google account and a YouTube channel.
 2. Before submitting, run the game in the **Playables Test Suite**: https://developers.google.com/youtube/gaming/playables/test_suite
    (follow the test-suite guide to apply its Content-Security-Policy override locally).
-3. Run `./tools/build.sh` and upload `dist/word-petals.zip` in the **YouTube Playables Developer Portal**, then fill in the metadata (title, description, icons, screenshots, age rating).
+3. Run `./tools/build.sh` and upload `dist/youtube/word-petals.zip` in the **YouTube Playables Developer Portal**, then fill in the metadata (title, description, icons, screenshots, age rating).
 4. Your Partner Manager handles certification review and release.
+
+## CrazyGames
+The game auto-detects the platform (`initPlatform` in game.js): YouTube Playables, CrazyGames (SDK v3), or the plain web.
+On CrazyGames it uses:
+| SDK feature | Use |
+|---|---|
+| `init`, `loadingStart`/`loadingStop` | Boot; anything outside the `crazygames`/`local` environments falls back to plain web |
+| `gameplayStart`/`gameplayStop` | Start of a puzzle / level end, home screen, ads, out-of-coins dialog |
+| `data` module | Save (same JSON as YouTube; falls back to localStorage if the portal option is off) |
+| `settings.muteAudio` + listener | All sound off when muted |
+| `ad.requestAd('midgame')` | When pressing **Next** after a level, from level 3 on; the SDK enforces its 3-minute cooldown. Skipped right after a rewarded video |
+| `ad.requestAd('rewarded')` | Opt-in only: "Double coins" on the level-complete card, and "Watch video" for a free hint when out of coins (the "No thanks" button has the same size and style). Reward only on `adFinished`; buttons disappear when ads are unavailable (Basic Launch, adblock) |
+| `ad.hasAdblock` | Hides rewarded offers for adblock users (no penalty) |
+| `happytime` | Chapter complete, all levels complete, every 7-day streak |
+| `reportGameCompletedPercentage` | Main-level progress |
+Ads pause the game, block input and mute sound from request until the ad finishes. In Basic Launch ads are off (`adsDisabled`) and the game just continues.
+Submission sheet (texts, settings, assets): `store/crazygames/LISTING.md`.

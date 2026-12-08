@@ -1,22 +1,43 @@
-/* Word Petals: Swipe & Spell — an original word-connect puzzle for YouTube Playables. */
+/* Word Petals: Swipe & Spell — an original word-connect puzzle (web, YouTube Playables, CrazyGames). */
 (function () {
   'use strict';
 
-  // ---------- YouTube Playables SDK wrapper ----------
-  const YT = (typeof ytgame !== 'undefined') ? ytgame : null;
-  const IN_PLAYABLES = !!(YT && YT.IN_PLAYABLES_ENV);
+  // ---------- Platform layer: YouTube Playables, CrazyGames, or plain web ----------
+  // The same game code runs everywhere; the build decides which SDK <script> index.html loads.
   const SAVE_KEY = 'wordpetals_save_v1';
+  const YT = (typeof ytgame !== 'undefined') ? ytgame : null;
+  const CG = (window.CrazyGames && window.CrazyGames.SDK) ? window.CrazyGames.SDK : null;
+  let platform = 'web'; // 'youtube' | 'crazygames' | 'web'
+  const isYT = () => platform === 'youtube';
+  const isCG = () => platform === 'crazygames';
 
   function logError(e) {
-    try { if (IN_PLAYABLES) YT.health.logError(); } catch (_) { /* ignore */ }
+    try { if (isYT()) YT.health.logError(); } catch (_) { /* ignore */ }
     if (typeof console !== 'undefined') console.error(e);
   }
   window.addEventListener('error', (e) => logError(e.error || e.message));
   window.addEventListener('unhandledrejection', (e) => logError(e.reason));
+  function cg(fn) { if (!isCG()) return undefined; try { return fn(CG); } catch (e) { logError(e); return undefined; } }
 
+  async function initPlatform() {
+    if (YT && YT.IN_PLAYABLES_ENV) { platform = 'youtube'; return; }
+    if (CG) {
+      try {
+        await Promise.race([CG.init(), new Promise((r) => setTimeout(r, 8000))]);
+      } catch (e) { logError(e); }
+      if (CG.environment === 'crazygames' || CG.environment === 'local') platform = 'crazygames';
+    }
+  }
+
+  let cgDataOk = true; // false if the portal's Data Module option is off
+  function localGet() { try { return localStorage.getItem(SAVE_KEY) || ''; } catch (_) { return ''; } }
+  function localSet(d) { try { localStorage.setItem(SAVE_KEY, d); } catch (_) { /* ignore */ } }
   async function loadRaw() {
-    if (IN_PLAYABLES) return (await YT.game.loadData()) || '';
-    try { return localStorage.getItem(SAVE_KEY) || ''; } catch (_) { return ''; }
+    if (isYT()) return (await YT.game.loadData()) || '';
+    if (isCG()) {
+      try { return CG.data.getItem(SAVE_KEY) || ''; } catch (e) { cgDataOk = false; logError(e); return localGet(); }
+    }
+    return localGet();
   }
   let loaded = false;
   let saveQueued = false;
@@ -25,19 +46,60 @@
     if (!loaded) return; // never save before load finishes
     if (saving) { saveQueued = true; return; }
     const data = JSON.stringify(state);
-    if (IN_PLAYABLES) {
+    if (isYT()) {
       saving = true;
       YT.game.saveData(data).catch(logError).finally(() => {
         saving = false;
         if (saveQueued) { saveQueued = false; persist(); }
       });
+    } else if (isCG() && cgDataOk) {
+      try { CG.data.setItem(SAVE_KEY, data); } catch (e) { cgDataOk = false; logError(e); localSet(data); }
     } else {
-      try { localStorage.setItem(SAVE_KEY, data); } catch (_) { /* ignore */ }
+      localSet(data);
     }
   }
   function sendScore() {
-    if (!IN_PLAYABLES) return;
+    if (!isYT()) return;
     try { YT.engagement.sendScore({ value: Math.floor(state.best) }).catch(logError); } catch (e) { logError(e); }
+  }
+  // CrazyGames gameplay events: start while a puzzle is being played, stop on menus/level end/ads.
+  let inGameplay = false;
+  function gameplay(on) {
+    if (on === inGameplay) return;
+    inGameplay = on;
+    cg((s) => (on ? s.game.gameplayStart() : s.game.gameplayStop()));
+  }
+  const happytime = () => cg((s) => s.game.happytime());
+  const reportProgress = () => cg((s) => s.game.reportGameCompletedPercentage(Math.min(100, Math.floor((state.level / TOTAL) * 100))));
+
+  // Video ads (CrazyGames only; the SDK rate-limits midgame ads itself).
+  let adsOff = false; // true once ads are known to be unavailable (Basic Launch, adblock, ...)
+  let adPlaying = false;
+  const adsAvailable = () => isCG() && !adsOff;
+  function requestAd(type, onDone) {
+    if (!adsAvailable()) { onDone(false); return; }
+    gameplay(false);
+    onPause(); // pause loop + audio and block input from request until the ad ends
+    let ended = false;
+    const end = (ok) => {
+      if (ended) return;
+      ended = true;
+      adPlaying = false;
+      applyAudio();
+      onResume();
+      onDone(ok);
+    };
+    try {
+      CG.ad.requestAd(type, {
+        adStarted: () => { adPlaying = true; applyAudio(); },
+        adFinished: () => end(true),
+        adError: (err) => {
+          const code = err && err.code;
+          if (code === 'adsDisabled' || code === 'adblock' || code === 'adsDisabledBasicLaunch') adsOff = true;
+          end(false);
+        }
+      });
+    } catch (e) { logError(e); end(false); }
   }
 
   // ---------- State ----------
@@ -156,6 +218,8 @@
     hint: () => tone(1046.5, 0.25, 'sine', 0.1),
     tap: () => tone(660, 0.06, 'sine', 0.06)
   };
+  let platformAudio = true;
+  function applyAudio() { setAudioEnabled(platformAudio && !adPlaying); }
   function setAudioEnabled(on) {
     audioEnabled = !!on;
     if (actx) {
@@ -189,8 +253,8 @@
     buttons.forEach((b) => {
       const el = document.createElement('button');
       el.className = 'btn ' + (b.cls || 'primary');
-      el.textContent = b.label;
-      el.addEventListener('click', () => { sfx.tap(); b.fn(); });
+      if (b.html) el.innerHTML = b.html; else el.textContent = b.label;
+      el.addEventListener('click', () => { sfx.tap(); b.fn(el); });
       box.appendChild(el);
     });
     modalClose = onEsc || (() => closeModal());
@@ -325,6 +389,7 @@
     buildWheel();
     show('game');
     layout();
+    gameplay(true);
     streak = 0;
     poke();
     endTutorial();
@@ -396,7 +461,7 @@
     const n = tiles.length;
     const R = wheelSize / 2;
     const rr = n <= 3 ? R * 0.5 : R * 0.6;
-    tileSize = Math.min(R * (n <= 4 ? 0.62 : n <= 5 ? 0.56 : n <= 6 ? 0.5 : 0.45), 92);
+    tileSize = Math.min(R * (n <= 4 ? 0.62 : n <= 5 ? 0.56 : n <= 6 ? 0.5 : 0.45), 120);
     tiles.forEach((t, i) => {
       const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
       t.x = R + Math.cos(a) * rr; t.y = R + Math.sin(a) * rr;
@@ -597,10 +662,28 @@
   }
   function updateBonusBadge() { $('bonusCount').textContent = state.bonusProg + '/' + BONUS_GOAL; }
 
-  function useHint() {
+  function useHint(free) {
+    free = free === true;
     if (busy || paused) return;
     poke();
-    if (state.coins < HINT_COST) { sfx.bad(); toast('Need ' + HINT_COST + ' coins for a hint'); return; }
+    if (state.coins < HINT_COST && !free) {
+      if (adsAvailable()) {
+        gameplay(false);
+        const back = () => { closeModal(); gameplay(true); };
+        openModal('Out of coins', '<p>A hint costs ' + HINT_COST + ' coins. Watch a short video to get one hint for free?</p>', [
+          { cls: 'primary big', html: '<svg class="vid" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m17 10 5-3v10l-5-3z"/></svg><span>Watch video</span>', fn: () => {
+            closeModal();
+            requestAd('rewarded', (ok) => {
+              gameplay(true);
+              if (ok) { useHint(true); toast('Free hint!'); } else toast('No video available right now');
+            });
+          } },
+          { label: 'No thanks', cls: 'primary', fn: back }
+        ], back);
+        return;
+      }
+      sfx.bad(); toast('Need ' + HINT_COST + ' coins for a hint'); return;
+    }
     // reveal the first hidden letter of an unfinished word (shortest first)
     const open = lv.words.filter((wd) => !lv.found.has(wd.w)).sort((a, b) => a.w.length - b.w.length);
     for (const wd of open) {
@@ -610,7 +693,7 @@
         c.on = true; c.hint = true; lv.hints.add(k);
         renderCell(c);
         c.el.classList.remove('flash'); void c.el.offsetWidth; c.el.classList.add('flash');
-        state.coins -= HINT_COST;
+        if (!free) state.coins -= HINT_COST;
         setCoins();
         sfx.hint();
         checkWordsCompletedByHints();
@@ -630,6 +713,7 @@
   }
   function finishDaily() {
     busy = true;
+    gameplay(false);
     const d = lv.daily;
     const prev = state.streak;
     const again = prev.last === d;
@@ -644,6 +728,7 @@
       sfx.win();
       burst();
       setCoins();
+      if (!again && n % 7 === 0) happytime();
       const body = streakHtml(n, true) + (reward ? '<div class="reward"><span class="coin"></span>+' + reward + '</div>' : '');
       openModal('Daily puzzle solved!', body, [{ label: 'Home', fn: () => { closeModal(); goHome(); } }], () => { closeModal(); goHome(); });
     }, 650);
@@ -670,6 +755,7 @@
   function finishLevel() {
     if (lv.daily) { finishDaily(); return; }
     busy = true;
+    gameplay(false);
     endTutorial();
     const idx = lv.idx;
     const reward = 5 + lv.words.length;
@@ -679,6 +765,7 @@
     state.cur = null;
     persist(); // material progress point
     sendScore();
+    reportProgress();
     setTimeout(() => {
       busy = false;
       sfx.win();
@@ -688,11 +775,43 @@
       const chapterDone = !last && chapterOf(idx) !== chapterOf(idx + 1);
       const bonusTxt = lv.bonus.size ? '<p>Bonus words: ' + lv.bonus.size + '</p>' : '';
       if (last) {
+        happytime();
         openModal('Garden complete!', '<p>You solved all ' + TOTAL + ' levels of Word Petals. Every flower is in bloom!</p><p>There are no more levels right now.</p><div class="reward"><span class="coin"></span>+' + reward + '</div>', [{ label: 'Home', fn: () => { closeModal(); goHome(); } }], () => { closeModal(); goHome(); });
       } else {
+        if (chapterDone) happytime();
         const title = chapterDone ? 'Chapter complete!' : 'Level ' + (idx + 1) + ' solved!';
-        const body = (chapterDone ? '<p>Next up: <b>' + chapterName(idx + 1) + '</b></p>' : '<div class="dots">' + dots(idx + 1) + '</div>') + bonusTxt + '<div class="reward"><span class="coin"></span>+' + reward + '</div>';
-        openModal(title, body, [{ label: 'Next', fn: () => { closeModal(); startLevel(state.level); } }, { label: 'Home', cls: 'ghost', fn: () => { closeModal(); goHome(); } }], () => { closeModal(); goHome(); });
+        const body = (chapterDone ? '<p>Next up: <b>' + chapterName(idx + 1) + '</b></p>' : '<div class="dots">' + dots(idx + 1) + '</div>') + bonusTxt + '<div class="reward"><span class="coin"></span><span id="rewardAmt">+' + reward + '</span></div>';
+        let watched = false;
+        const next = () => {
+          closeModal();
+          // Interstitial only at a natural break between levels, never for brand-new players,
+          // and never right after the player chose to watch a rewarded video.
+          if (!watched && idx >= 2) requestAd('midgame', () => startLevel(state.level));
+          else startLevel(state.level);
+        };
+        const btns = [{ label: 'Next', fn: next }];
+        if (adsAvailable()) {
+          btns.push({ cls: 'video', html: '<svg class="vid" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m17 10 5-3v10l-5-3z"/></svg><span>Double coins (+' + reward + ')</span>', fn: (el) => {
+            if (watched) return;
+            requestAd('rewarded', (ok) => {
+              if (ok) {
+                watched = true;
+                state.coins += reward;
+                persist();
+                setCoins();
+                $('rewardAmt').textContent = '+' + reward * 2;
+                el.remove();
+                sfx.bonus();
+                toast('Coins doubled! +' + reward);
+              } else {
+                el.remove();
+                toast('No video available right now');
+              }
+            });
+          } });
+        }
+        btns.push({ label: 'Home', cls: 'ghost', fn: () => { closeModal(); goHome(); } });
+        openModal(title, body, btns, () => { closeModal(); goHome(); });
       }
     }, 650);
   }
@@ -716,6 +835,7 @@
     setCoins();
     updateDailyBtn();
     endTutorial();
+    gameplay(false);
     show('home');
   }
   function play() {
@@ -725,6 +845,9 @@
 
   // ---------- Layout ----------
   function layout() {
+    // UI scale: 1 on phones/small iframes, up to 1.6 on large desktop/fullscreen screens
+    const ui = Math.max(1, Math.min(1.6, Math.min(window.innerWidth, window.innerHeight) / 680));
+    document.documentElement.style.setProperty('--ui', ui.toFixed(3));
     const landscape = window.innerWidth > window.innerHeight * 1.15;
     document.body.classList.toggle('landscape', landscape);
     if (current !== 'game' || !lv) return;
@@ -732,7 +855,7 @@
     const ga = $('gridArea').getBoundingClientRect();
     const rows = lv.data.r, cols = lv.data.c;
     const gap = 0.1;
-    const cs = Math.max(14, Math.min((ga.width - 16) / (cols + (cols - 1) * gap), (ga.height - 16) / (rows + (rows - 1) * gap), 72));
+    const cs = Math.max(14, Math.min((ga.width - 16) / (cols + (cols - 1) * gap), (ga.height - 16) / (rows + (rows - 1) * gap), 96));
     const step = cs * (1 + gap);
     const g = $('grid');
     g.style.width = (cols * step - cs * gap) + 'px';
@@ -743,10 +866,10 @@
     // wheel
     const wa = $('wheelArea').getBoundingClientRect();
     const prevH = $('preview').offsetHeight + 6;
-    const btn = wa.width < 420 ? 46 : 52;
+    const btn = Math.round((wa.width < 420 ? 46 : 52) * ui);
     const off = -(btn + 8);
     const side = (btn + 8) * 2 + 12; // room for side buttons
-    wheelSize = Math.max(140, Math.min(wa.height - prevH - 16, wa.width - side, 340));
+    wheelSize = Math.max(140, Math.min(wa.height - prevH - 16, wa.width - side, 500));
     const w = $('wheel');
     w.style.width = wheelSize + 'px'; w.style.height = wheelSize + 'px';
     const wrap = $('wheelWrap');
@@ -771,7 +894,7 @@
     $('howBtn').addEventListener('click', () => { sfx.tap(); showHowTo(); });
     $('homeBtn').addEventListener('click', () => { sfx.tap(); goHome(); });
     $('shuffleBtn').addEventListener('click', shuffle);
-    $('hintBtn').addEventListener('click', useHint);
+    $('hintBtn').addEventListener('click', () => useHint(false));
     $('bonusBtn').addEventListener('click', () => { sfx.tap(); showBonusList(); });
     $('modal').addEventListener('click', (e) => { if (e.target === $('modal') && modalClose) modalClose(); });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -806,7 +929,7 @@
   }
   function onResume() {
     paused = false;
-    if (actx && audioEnabled) actx.resume().catch(() => {});
+    if (actx && audioEnabled && !adPlaying) actx.resume().catch(() => {});
     startLoop();
   }
 
@@ -816,14 +939,25 @@
     bgTheme = CHAPTERS[0];
     drawBg(0);
     $('loadfill').style.width = '30%';
-    if (IN_PLAYABLES) {
+    await initPlatform();
+    if (isYT()) {
       try { YT.game.firstFrameReady(); } catch (e) { logError(e); }
       try {
-        setAudioEnabled(YT.system.isAudioEnabled());
-        YT.system.onAudioEnabledChange((on) => setAudioEnabled(on));
+        platformAudio = YT.system.isAudioEnabled();
+        applyAudio();
+        YT.system.onAudioEnabledChange((on) => { platformAudio = on; applyAudio(); });
         YT.system.onPause(onPause);
         YT.system.onResume(onResume);
       } catch (e) { logError(e); }
+    }
+    if (isCG()) {
+      cg((s) => s.game.loadingStart());
+      cg((s) => {
+        platformAudio = !s.game.settings.muteAudio;
+        applyAudio();
+        s.game.addSettingsChangeListener((st) => { platformAudio = !st.muteAudio; applyAudio(); });
+      });
+      cg((s) => s.ad.hasAdblock().then((b) => { if (b) adsOff = true; }).catch(() => {}));
     }
     wire();
     $('loadfill').style.width = '60%';
@@ -836,10 +970,11 @@
     $('loadfill').style.width = '100%';
     goHome();
     startLoop();
-    if (IN_PLAYABLES) {
+    if (isYT()) {
       try { YT.game.gameReady(); } catch (e) { logError(e); }
       if (state.best > 0) sendScore();
     }
+    if (isCG()) { cg((s) => s.game.loadingStop()); reportProgress(); }
   }
 
   // test hook for automated QA (harmless in production)
