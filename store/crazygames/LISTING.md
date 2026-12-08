@@ -11,26 +11,43 @@
 ## Title
 Word Petals: Swipe & Spell
 
-## Short description
-Swipe letters to spell words and fill the crossword. A calm, colourful word puzzle with 250 levels and a new daily puzzle every day.
+## Category
+Word (Puzzle > Word). If the dropdown has no "Word", choose Puzzle.
+
+## Tags (max 5)
+Crossword, Connect, Train your brain, Brain, Relaxing
 
 ## Description
-Word Petals is a relaxing word-connect puzzle. Swipe across the letters in the wheel to spell words, and every word you find fills in the crossword grid. Complete the grid to bloom the next level!
+Word Petals: Swipe & Spell is a relaxing crossword word puzzle where you connect letters to spell words. Swipe across the letters in the wheel, and every correct word drops into the crossword grid. Fill the whole grid to clear the level and make the next garden bloom.
 
-- 250 hand-tuned levels across 25 garden chapters, from easy 3-letter warm-ups to tricky 7-letter puzzles
-- A brand-new Daily Puzzle every day, with streak rewards that grow for 7 days
-- Find extra bonus words to fill the bonus jar and earn coins
-- Stuck? Shuffle the letters or use a power-up: Hint (one letter), Reveal Word, or Spotlight (a letter in every word)
-- Beautiful hand-drawn scenes that change with every chapter
-- No timers, no pressure: play at your own pace
+### How to Play
+Drag across the letters in the circle to build a word, then let go. Words that belong in the crossword fill in automatically. Extra words that aren't in the grid count as bonus words and fill your bonus jar with coins. Stuck? Shuffle the letters to see new patterns, or spend coins on a power-up.
+
+### Features
+- 250 levels across 25 garden chapters, from quick 3-letter warm-ups to tricky 7-letter puzzles
+- A new Daily Puzzle every day, with streak rewards that grow for 7 days
+- Bonus words, coins and three power-ups: Hint, Reveal Word and Spotlight
+- No timers and no pressure: play at your own pace
+- A gentle brain workout that builds spelling and vocabulary
+- Colourful scenes that change with every chapter
+- Plays on desktop and mobile, in portrait or landscape
+
+### Tips
+Start with the short 3-letter words: they reveal letters inside the longer ones. Try adding S, D or E to words you've already found. Save your power-ups for the longest word in the grid.
 
 ## Controls
-- Mouse / touch: press on a letter and drag across the others to spell a word, then release.
-- Keyboard: type letters, Enter to submit, Backspace to delete, Space to shuffle.
-- Buttons: Shuffle (top-left of the wheel), Bonus words (bottom-left), power-ups on the right: Spotlight, Reveal Word, Hint.
+- Drag the left mouse button across the letters to make a word, then release
+- Touch: swipe across the letters with your finger
+- Keyboard: type the letters, Enter to submit, Backspace to delete, Space to shuffle
 
-## Tags / category
-Word, Puzzle, Crossword, Casual, Relaxing, Brain, Daily, Spelling, Vocabulary, Mobile
+## Which tools did you use?
+Plain HTML5, JavaScript and CSS (no game engine). Built with Claude Code (AI coding assistant). Levels generated with a custom Python script from open word-frequency lists. Art drawn in code, sound synthesised with Web Audio. Covers and preview videos rendered from the game with Playwright and ffmpeg.
+
+## Store links / marketing creatives URL
+Leave empty (not on app stores).
+
+## Orientation and fullscreen
+Mobile orientation: BOTH. Tick "The game works well in fullscreen" (tested at 1920x1080; the interface scales up).
 
 ## Assets in this folder
 - cover-landscape-1920x1080.png: 16:9 cover
