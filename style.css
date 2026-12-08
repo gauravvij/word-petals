@@ -138,3 +138,9 @@ body.landscape #wheelArea{flex:1 1 42%}
 #toast{font-size:calc(18px*var(--ui))}
 .week div{font-size:calc(11px*var(--ui))}
 .streakline{font-size:calc(22px*var(--ui))}
+#spotBtn svg{fill:#ffd86b;stroke:#c47f0d}
+#wordBtn svg{fill:#9be7c4;stroke:#2d9c79;stroke-width:1.2}
+.freebtn{margin:4px;height:min(12vw,6.5vh,52px);font-size:min(4.8vw,2.9vh,20px);min-width:200px}
+#freeBtn{display:none}
+#freeBtn.on{display:inline-flex}
+.freebtn b{color:#ffe189}
