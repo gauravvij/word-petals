@@ -1,13 +1,18 @@
 # Word Petals: Swipe & Spell — word-connect puzzle for YouTube Playables
 
 An original word-connect game: swipe letters on a wheel to fill a crossword grid.
-250 levels across 25 garden-themed chapters, with hints, shuffle, bonus words and coins.
+250 levels across 25 garden-themed chapters, with hints, shuffle, bonus words and coins,
+plus a **daily puzzle** (365-puzzle pool keyed to the player's local date) with a 7-day **streak reward** cycle (20/25/30/40/50/60/100 coins; missing a day resets the streak).
 
 ## Layout
-- `game/`  — the shippable bundle (index.html, style.css, game.js, levels.js). No build step, no external assets.
-- `tools/gen_levels.py` — regenerates `game/levels.js` (needs `pip install wordfreq english-words`). Word filters/blocklists live at the top.
+- `game/`  — the shippable bundle (index.html, style.css, game.js, levels.js, daily.js). No build step, no external assets.
+- `tools/gen_levels.py` — generates `game/levels.js` and `game/daily.js` (needs `pip install wordfreq english-words`). Output is deterministic. **Use `--daily-only` to rebuild only the daily pool**: regenerating `levels.js` after launch would change levels players have already played. Word filters/blocklists live at the top.
 - `tools/build.sh` — zips `game/` into `dist/word-petals.zip` and checks Playables limits (file names, sizes, no external URLs).
 - `tools/qa.mjs` — Playwright smoke test (4 aspect ratios, drag input, save/reload, hints, last-level completion).
+- `tools/qa_daily.mjs` — daily puzzle + streak test with a faked clock (old saves, partial progress, streak continue/reset, rewards).
+
+## Deploying the public site (GitHub Pages)
+    git push origin main && git subtree push --prefix game origin gh-pages
 
 ## Run locally
     cd game && python3 -m http.server 8000   # open http://localhost:8000

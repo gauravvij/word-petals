@@ -3,10 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf dist && mkdir -p dist
-( cd game && zip -q -X -r ../dist/word-petals.zip index.html style.css game.js levels.js )
+( cd game && zip -q -X -r ../dist/word-petals.zip index.html style.css game.js levels.js daily.js )
 echo "Bundle contents:"; unzip -l dist/word-petals.zip
 fail=0
-for f in game/index.html game/style.css game/game.js game/levels.js; do
+for f in game/index.html game/style.css game/game.js game/levels.js game/daily.js; do
   n=$(basename "$f"); s=$(stat -c %s "$f")
   [[ "$n" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "BAD NAME $n"; fail=1; }
   (( s < 30*1024*1024 )) || { echo "FILE TOO BIG $n"; fail=1; }
